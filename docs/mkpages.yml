@@ -1,0 +1,16 @@
+title: Cropbox
+description: Cropbox usage and API documentation.
+theme: developer
+navigation:
+  - label: Home
+    href: /
+  - label: Getting Started
+    href: /getting-started/
+  - label: Usage
+    href: /usage/
+  - label: CLI
+    href: /cli-reference/
+  - label: API
+    href: /api-reference/
+  - label: Repository
+    href: https://github.com/rsgalloway/cropbox
