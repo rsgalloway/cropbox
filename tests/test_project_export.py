@@ -380,12 +380,19 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sys
 from cropbox.media.thumbnails import ThumbnailGenerator
+from PySide6.QtGui import QGuiApplication
+app = QGuiApplication([])
 with ThreadPoolExecutor(max_workers=4) as pool:
     images = list(pool.map(lambda i: ThumbnailGenerator._extract_thumbnail(
         Path(sys.argv[1]), i * 50, 84, 44), range(12)))
 assert all(image is not None and not image.isNull() for image in images)
+images.clear()
 """
-        env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
+        env = dict(
+            os.environ,
+            QT_QPA_PLATFORM="offscreen",
+            PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"),
+        )
         subprocess.run(
             [sys.executable, "-c", script, str(project.tracks[0].media.path)],
             stdin=slave,
