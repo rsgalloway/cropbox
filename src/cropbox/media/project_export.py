@@ -44,8 +44,8 @@ def build_project_export_command(
         raise ValueError("Choose MP4, MOV, GIF, or PNG output.")
     if project.playback_rate <= 0:
         raise ValueError("Playback rate must be positive.")
-    width = max(2, project.width // 2 * 2)
-    height = max(2, project.height // 2 * 2)
+    width = project.width
+    height = project.height
     command = ["ffmpeg", "-nostdin", "-hide_banner", "-y", "-filter_complex_threads", "1"]
     filters = []
     input_index = 0
@@ -55,7 +55,7 @@ def build_project_export_command(
         if track is None:
             filters.append(
                 f"color=c=black:s={width}x{height}:r={project.fps}:d={duration:.9f},"
-                f"setsar=1,settb=AVTB,setpts=PTS-STARTPTS[v{index}]"
+                f"format=rgb24,setsar=1,settb=AVTB,setpts=PTS-STARTPTS[v{index}]"
             )
         else:
             track.validate()
@@ -75,9 +75,9 @@ def build_project_export_command(
                     ]
                 )
             filters.append(
-                f"[{input_index}:v:0]setpts=PTS-STARTPTS,"
-                f"scale=w='max(2,trunc(iw*min({width}/iw,{height}/ih)/2)*2)':"
-                f"h='max(2,trunc(ih*min({width}/iw,{height}/ih)/2)*2)',"
+                f"[{input_index}:v:0]setpts=PTS-STARTPTS,format=rgb24,"
+                f"scale=w='max(1,trunc(iw*min({width}/iw,{height}/ih)))':"
+                f"h='max(1,trunc(ih*min({width}/iw,{height}/ih)))',"
                 f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,"
                 f"setsar=1,fps={project.fps},tpad=stop_mode=clone:stop_duration={duration:.9f},"
                 f"trim=duration={duration:.9f},settb=AVTB,setpts=PTS-STARTPTS[v{index}]"
@@ -102,7 +102,7 @@ def build_project_export_command(
         edits.append(f"setpts=PTS/{project.playback_rate:.9f}")
         edits.append(f"fps={project.fps}")
     if suffix in {".mp4", ".mov"}:
-        edits.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
+        edits.append("scale=w='max(2,trunc(iw/2)*2)':h='max(2,trunc(ih/2)*2)'")
     filters.append("[composed]" + (",".join(edits) if edits else "null") + "[edited]")
     if suffix == ".gif":
         filters.append(

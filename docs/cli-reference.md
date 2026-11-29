@@ -4,6 +4,7 @@
 
 ```bash
 cropbox [MEDIA]
+cropbox SESSION.json
 cropbox [MEDIA] --trim-in VALUE --trim-out VALUE --crop X Y WIDTH HEIGHT
 cropbox [MEDIA] --current-time VALUE
 cropbox [MEDIA] --current-frame FRAME
@@ -25,6 +26,17 @@ When any of the following options are used, `MEDIA` becomes required:
 - `--crop`
 - `--current-time`
 - `--current-frame`
+
+### `SESSION.json`
+
+Restore a saved JSON project and workspace in the desktop UI. Session detection
+uses the `.json` suffix, case-insensitively. The session may contain multiple
+tracks; referenced media must still be available. Invalid sessions report an
+error before the desktop window opens.
+
+Session paths cannot be combined with `--out`, `--trim-in`, `--trim-out`,
+`--crop`, `--current-time`, or `--current-frame`. Headless export remains a
+single-source operation; use the desktop Export dialog to render a session.
 
 ## Options
 

@@ -59,8 +59,14 @@ class ThumbnailGenerator(QObject):
         self._requests.put(None)
 
     def stop(self) -> None:
-        """Request worker exit and wait briefly without blocking indefinitely."""
-        self._stop_event.set()
+        """Prevent further signals before returning, then wait briefly for worker exit.
+
+        A slow extraction may finish after the bounded join. Signal emission
+        shares this lock so callers can safely delete the QObject once stopped.
+        """
+        with self._lock:
+            self._stop_event.set()
+            self._latest_job_id += 1
         self._requests.put(None)
         self._thread.join(timeout=1.0)
 
@@ -79,7 +85,9 @@ class ThumbnailGenerator(QObject):
                     request = newer_request
 
             cancelled = self._process_request(request)
-            self.jobFinished.emit(request.job_id, cancelled)
+            with self._lock:
+                if not self._stop_event.is_set():
+                    self.jobFinished.emit(request.job_id, cancelled)
 
     def _process_request(self, request: ThumbnailRequest) -> bool:
         """Sample a source interval; return whether a newer job cancelled the work."""
@@ -115,13 +123,16 @@ class ThumbnailGenerator(QObject):
                 return True
             if image is None or image.isNull():
                 continue
-            self.thumbnailReady.emit(request.job_id, index, position_ms, image)
+            with self._lock:
+                if self._stop_event.is_set() or request.job_id != self._latest_job_id:
+                    return True
+                self.thumbnailReady.emit(request.job_id, index, position_ms, image)
         return False
 
     def _is_stale(self, job_id: int) -> bool:
         """Check whether a job has been superseded under the token lock."""
         with self._lock:
-            return job_id != self._latest_job_id
+            return self._stop_event.is_set() or job_id != self._latest_job_id
 
     @staticmethod
     def _extract_thumbnail(

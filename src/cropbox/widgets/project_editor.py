@@ -301,8 +301,8 @@ class ProjectEditor(QWidget):
         track.validate()
         self.project.tracks.insert(0, track)
         if first:
-            self.project.width = max(2, track.media.width // 2 * 2)
-            self.project.height = max(2, track.media.height // 2 * 2)
+            self.project.width = max(1, track.media.width)
+            self.project.height = max(1, track.media.height)
             self.project.fps = track.media.frame_rate or 30
         player = QMediaPlayer(self)
         audio = QAudioOutput(self)

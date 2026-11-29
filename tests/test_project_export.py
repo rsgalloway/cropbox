@@ -406,3 +406,64 @@ images.clear()
     finally:
         os.close(slave)
         os.close(master)
+
+
+@pytest.mark.parametrize("suffix, dimensions", [("png", (101, 81)), ("mp4", (100, 80))])
+def test_odd_canvas_is_preserved_until_video_encoding(
+    tmp_path: Path, suffix: str, dimensions: Tuple[int, int]
+) -> None:
+    """PNG preserves every source pixel while H.264 receives even output dimensions."""
+    if not shutil.which("ffmpeg"):
+        pytest.skip("FFmpeg integration test")
+    from PySide6.QtGui import QColor, QImage
+
+    from cropbox.media.probe import probe_media
+    from cropbox.widgets.project_editor import ProjectEditor
+
+    app = QApplication.instance() or QApplication([])
+    source = tmp_path / "odd.png"
+    image = QImage(101, 81, QImage.Format_RGB32)
+    image.fill(QColor("red"))
+    image.setPixelColor(100, 80, QColor("lime"))
+    assert image.save(str(source))
+    editor = ProjectEditor()
+    try:
+        editor.add_track(Track(probe_media(source), source_out=0.1))
+        assert (editor.project.width, editor.project.height) == (101, 81)
+        output = tmp_path / f"result.{suffix}"
+        run(build_project_export_command(editor.project, output, still_image=suffix == "png"))
+        result = probe_media(output)
+        assert (result.width, result.height) == dimensions
+        if suffix == "png":
+            assert QImage(str(output)) == image
+    finally:
+        editor.shutdown()
+        app.processEvents()
+
+
+def test_odd_crop_and_black_gap_preserve_png_dimensions(tmp_path: Path) -> None:
+    """RGB compositing keeps odd canvas and crop edges through gaps and layer cuts."""
+    if not shutil.which("ffmpeg"):
+        pytest.skip("FFmpeg integration test")
+    from PySide6.QtGui import QColor, QImage
+
+    from cropbox.media.probe import probe_media
+    from cropbox.models.crop_rect import CropRect
+
+    source = tmp_path / "source.png"
+    image = QImage(101, 81, QImage.Format_RGB32)
+    image.fill(QColor("red"))
+    assert image.save(str(source))
+    project = Project(
+        [Track(probe_media(source), start=0.1, source_out=0.1)],
+        width=101,
+        height=81,
+        fps=10,
+        crop=CropRect(2, 4, 99, 77),
+    )
+    run(build_project_export_command(project, tmp_path / "frame_%02d.png"))
+    gap, clip = QImage(str(tmp_path / "frame_01.png")), QImage(str(tmp_path / "frame_02.png"))
+    assert (gap.width(), gap.height()) == (99, 77)
+    assert (clip.width(), clip.height()) == (99, 77)
+    assert gap.pixelColor(98, 76) == QColor("black")
+    assert clip.pixelColor(98, 76) == QColor("red")
