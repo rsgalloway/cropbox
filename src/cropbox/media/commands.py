@@ -1,3 +1,7 @@
+"""Build noninteractive FFmpeg commands for single-source media exports."""
+
+from __future__ import annotations
+
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -6,6 +10,7 @@ from cropbox.models.transform import TransformState
 
 
 def _build_crop_filter(crop: CropRect) -> str:
+    """Format a source-pixel crop rectangle for FFmpeg."""
     return "crop={w}:{h}:{x}:{y}".format(
         w=crop.width,
         h=crop.height,
@@ -15,6 +20,7 @@ def _build_crop_filter(crop: CropRect) -> str:
 
 
 def _build_scale_filter(output_size: Tuple[int, int]) -> str:
+    """Format an explicit output size for FFmpeg."""
     return f"scale={output_size[0]}:{output_size[1]}:flags=lanczos"
 
 
@@ -24,6 +30,7 @@ def _build_gif_filter(
     output_size: Optional[Tuple[int, int]],
     colors: int,
 ) -> str:
+    """Build the crop, transform, palette generation, and GIF filtering graph."""
     video_chain = "[0:v]"
     filters = _build_video_filters(crop, transform, output_size)
     if filters:
@@ -34,6 +41,7 @@ def _build_gif_filter(
 
 
 def _build_transform_filters(transform: Optional[TransformState]) -> List[str]:
+    """Build ordered resize, rotation, and mirror filters."""
     if transform is None:
         return []
 
@@ -61,6 +69,7 @@ def _build_video_filters(
     transform: Optional[TransformState],
     output_size: Optional[Tuple[int, int]],
 ) -> List[str]:
+    """Compose crop, edit transform, and final output-size filters."""
     filters: List[str] = []
     if crop is not None:
         filters.append(_build_crop_filter(crop))
@@ -76,6 +85,7 @@ def _build_video_filters(
 
 
 def _build_atempo_filters(playback_rate: float) -> List[str]:
+    """Factor playback speed into FFmpeg-supported audio tempo stages."""
     rate = playback_rate
     filters: List[str] = []
 
@@ -105,8 +115,9 @@ def build_export_command(
     transform: Optional[TransformState] = None,
     source_is_still_image: bool = False,
 ) -> List[str]:
+    """Build a noninteractive FFmpeg command for a trimmed single-source export."""
     suffix = output_path.suffix.lower()
-    command: List[str] = ["ffmpeg", "-hide_banner", "-y"]
+    command: List[str] = ["ffmpeg", "-nostdin", "-hide_banner", "-y"]
     if not source_is_still_image:
         command.extend(
             [

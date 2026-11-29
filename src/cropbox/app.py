@@ -1,3 +1,7 @@
+"""Initialize the Qt application, theme, and editing workspace."""
+
+from __future__ import annotations
+
 import sys
 from pathlib import Path
 from typing import Optional
@@ -9,6 +13,7 @@ from cropbox import __version__
 from cropbox.__main__ import InitialPosition
 from cropbox.logging_utils import configure_logging
 from cropbox.models.crop_rect import CropRect
+from cropbox.models.session import Session
 from cropbox.models.trim_range import TrimRange
 from cropbox.widgets.main_window import MainWindow
 
@@ -18,7 +23,9 @@ def main(
     initial_trim: Optional[TrimRange] = None,
     initial_crop: Optional[CropRect] = None,
     initial_position: Optional[InitialPosition] = None,
+    initial_session: Optional[Session] = None,
 ) -> int:
+    """Create the Qt application and launch a media file or validated session."""
     configure_logging()
     app = QApplication(sys.argv)
     app.setApplicationName("Cropbox")
@@ -28,6 +35,7 @@ def main(
     _apply_dark_theme(app)
     initial_path = Path(initial_media).expanduser().resolve() if initial_media else None
     window = MainWindow(
+        initial_session=initial_session,
         initial_media_path=initial_path,
         initial_trim=initial_trim,
         initial_crop=initial_crop,
@@ -38,6 +46,7 @@ def main(
 
 
 def _apply_dark_theme(app: QApplication) -> None:
+    """Apply the shared dark palette and widget stylesheet."""
     palette = QPalette()
     palette.setColor(QPalette.ColorRole.Window, QColor("#101519"))
     palette.setColor(QPalette.ColorRole.WindowText, QColor("#dbe2e8"))

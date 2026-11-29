@@ -1,3 +1,7 @@
+"""Regression checks for commands."""
+
+from __future__ import annotations
+
 from pathlib import Path
 
 from cropbox.media.commands import build_export_command
@@ -6,6 +10,7 @@ from cropbox.models.transform import TransformState
 
 
 def test_build_export_command_with_crop_mp4() -> None:
+    """Verify build export command with crop mp4."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("output.mp4"),
@@ -15,7 +20,8 @@ def test_build_export_command_with_crop_mp4() -> None:
     )
 
     assert command[0] == "ffmpeg"
-    assert command[1] == "-hide_banner"
+    assert "-hide_banner" in command
+    assert "-nostdin" in command
     assert "-vf" in command
     assert "crop=200:100:10:20" in command
     assert "-c:v" in command
@@ -23,6 +29,7 @@ def test_build_export_command_with_crop_mp4() -> None:
 
 
 def test_build_export_command_with_playback_rate_adds_video_and_audio_filters() -> None:
+    """Verify build export command with playback rate adds video and audio filters."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("output.mp4"),
@@ -40,6 +47,7 @@ def test_build_export_command_with_playback_rate_adds_video_and_audio_filters() 
 
 
 def test_build_export_command_gif_disables_audio() -> None:
+    """Verify build export command gif disables audio."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("output.gif"),
@@ -60,6 +68,7 @@ def test_build_export_command_gif_disables_audio() -> None:
 
 
 def test_build_export_command_gif_with_crop_uses_filter_complex_crop() -> None:
+    """Verify build export command gif with crop uses filter complex crop."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("output.gif"),
@@ -76,6 +85,7 @@ def test_build_export_command_gif_with_crop_uses_filter_complex_crop() -> None:
 
 
 def test_build_export_command_gif_with_playback_rate_uses_setpts() -> None:
+    """Verify build export command gif with playback rate uses setpts."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("output.gif"),
@@ -93,6 +103,7 @@ def test_build_export_command_gif_with_playback_rate_uses_setpts() -> None:
 
 
 def test_build_export_command_adds_scale_quality_and_disables_audio() -> None:
+    """Verify build export command adds scale quality and disables audio."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("output.mp4"),
@@ -111,6 +122,7 @@ def test_build_export_command_adds_scale_quality_and_disables_audio() -> None:
 
 
 def test_build_export_command_gif_adds_scale_and_palette_colors() -> None:
+    """Verify build export command gif adds scale and palette colors."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("output.gif"),
@@ -128,6 +140,7 @@ def test_build_export_command_gif_adds_scale_and_palette_colors() -> None:
 
 
 def test_build_export_command_adds_edit_transforms_in_pipeline_order() -> None:
+    """Verify build export command adds edit transforms in pipeline order."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("output.mp4"),
@@ -150,6 +163,7 @@ def test_build_export_command_adds_edit_transforms_in_pipeline_order() -> None:
 
 
 def test_build_gif_export_adds_rotation_and_flip_before_palette() -> None:
+    """Verify build gif export adds rotation and flip before palette."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("output.gif"),
@@ -166,6 +180,7 @@ def test_build_gif_export_adds_rotation_and_flip_before_palette() -> None:
 
 
 def test_build_export_command_png_sequence_disables_audio_and_sets_start_number() -> None:
+    """Verify build export command png sequence disables audio and sets start number."""
     command = build_export_command(
         input_path=Path("input.mp4"),
         output_path=Path("frames.%08d.png"),
@@ -181,6 +196,7 @@ def test_build_export_command_png_sequence_disables_audio_and_sets_start_number(
 
 
 def test_build_export_command_png_still_writes_single_frame() -> None:
+    """Verify build export command png still writes single frame."""
     command = build_export_command(
         input_path=Path("input.png"),
         output_path=Path("output.png"),

@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
+"""Parse command-line options for media editing, session restore, and headless export."""
+
+from __future__ import annotations
+
 import argparse
 import logging
 from dataclasses import dataclass
@@ -10,17 +14,19 @@ from cropbox import __version__
 from cropbox.models.crop_rect import CropRect
 from cropbox.models.trim_range import TrimRange
 
-
 LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class InitialPosition:
+    """An optional launch position expressed in seconds or source frames."""
+
     time_seconds: Optional[float] = None
     frame: Optional[int] = None
 
 
 def _parse_time_value(value: str) -> float:
+    """Parse seconds or a clock string, clamping negative values to zero."""
     text = value.strip()
     if not text:
         raise ValueError("time value cannot be empty")
@@ -39,13 +45,16 @@ def _parse_time_value(value: str) -> float:
 
 
 def _build_parser() -> argparse.ArgumentParser:
+    """Define media/session launch and single-source export command-line options."""
     parser = argparse.ArgumentParser(prog="cropbox")
     parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
     )
-    parser.add_argument("media", nargs="?", help="Optional media path to open on launch")
+    parser.add_argument(
+        "media", nargs="?", help="Optional media or JSON session path to open on launch"
+    )
     parser.add_argument(
         "-o",
         "--out",
@@ -93,6 +102,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def _build_initial_trim(
     args: argparse.Namespace, parser: argparse.ArgumentParser
 ) -> Optional[TrimRange]:
+    """Resolve optional CLI trim endpoints or report a parser error."""
     if args.trim_in is None and args.trim_out is None:
         return None
 
@@ -109,6 +119,7 @@ def _build_initial_trim(
 def _build_initial_crop(
     args: argparse.Namespace, parser: argparse.ArgumentParser
 ) -> Optional[CropRect]:
+    """Validate optional CLI crop coordinates and dimensions."""
     if args.crop is None:
         return None
 
@@ -125,6 +136,7 @@ def _build_initial_crop(
 def _build_initial_position(
     args: argparse.Namespace, parser: argparse.ArgumentParser
 ) -> Optional[InitialPosition]:
+    """Resolve an initial seconds/frame position or report a parser error."""
     if args.current_time is None and args.current_frame is None:
         return None
 
@@ -142,6 +154,7 @@ def _build_initial_position(
 
 
 def main() -> int:
+    """Dispatch session restore, media GUI launch, or headless single-source export."""
     parser = _build_parser()
     args = parser.parse_args()
     if args.media is None and (
@@ -158,6 +171,32 @@ def main() -> int:
         )
     if args.force and args.out is None:
         parser.error("--force can only be used with --out")
+
+    if args.media and Path(args.media).suffix.lower() == ".json":
+        if any(
+            value is not None
+            for value in (
+                args.out,
+                args.trim_in,
+                args.trim_out,
+                args.crop,
+                args.current_time,
+                args.current_frame,
+            )
+        ):
+            parser.error(
+                "session launch restores saved settings; media export and initial-edit options require a media file"
+            )
+        from cropbox.media.probe import ProbeError
+        from cropbox.models.session import load_session
+
+        try:
+            session = load_session(Path(args.media).expanduser())
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, ProbeError) as exc:
+            parser.error(f"could not open session: {exc}")
+        from cropbox.app import main as run_app
+
+        return run_app(initial_session=session)
 
     initial_trim = _build_initial_trim(args, parser)
     initial_crop = _build_initial_crop(args, parser)

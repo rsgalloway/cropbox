@@ -10,6 +10,9 @@ through the `cropbox` command-line interface.
 
 ## Highlights
 
+- Combine media on a shared timeline with per-track trims, offsets, ordering, and mute
+- Loop and export a global trim range while keeping source trims independent
+- Save and restore JSON sessions through the UI or CLI
 - Open common video formats including MP4, MOV, MKV, and WebM
 - Preview animated GIFs with timeline trim and frame stepping
 - Create and adjust crop rectangles directly on the media preview

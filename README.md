@@ -2,7 +2,7 @@
 
 A lightweight desktop utility for trimming, cropping, previewing, and exporting video, GIF, and still-image media.
 
-Current release: `0.2.1`
+Current release: `0.3.0`
 
 ![CropBox screenshot](cropbox.png)
 
@@ -143,3 +143,17 @@ cropbox input.mp4 --out output.mp4 --trim-in 12.5 --trim-out 20 --crop 100 50 12
 - `View -> Show Frame Values` toggles the transport and timeline labels between time and frame display.
 - Still images disable playback and trim controls, but can still be cropped, transformed, and exported as PNG.
 - PNG sequence export defaults to `%08d` frame padding and can be adjusted in the export dialog.
+
+### Development checks
+
+Install the shared development dependencies so local formatting matches CI:
+
+```sh
+python -m pip install -e ".[dev]"
+QT_QPA_PLATFORM=offscreen python -m pytest -q
+python -m black --check .
+```
+
+Black is pinned to 24.8.0 across the supported Python versions. PySide6 6.12.0
+is excluded because of its signal reference-counting regression
+([PYSIDE-3474](https://qt-project.atlassian.net/browse/PYSIDE-3474)).
