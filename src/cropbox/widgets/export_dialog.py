@@ -1,3 +1,7 @@
+"""Collect and persist validated media export options."""
+
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +13,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -24,6 +29,8 @@ from PySide6.QtWidgets import (
 
 @dataclass(frozen=True)
 class ExportOptions:
+    """Validated output settings returned by the export dialog."""
+
     output_path: Path
     output_size: Optional[Tuple[int, int]]
     crf: int
@@ -31,9 +38,12 @@ class ExportOptions:
     include_audio: bool
     image_sequence_padding: Optional[int]
     source_is_still_image: bool
+    frame_rate: Optional[float] = None
 
 
 class ExportDialog(QDialog):
+    """Collect and persist output-format, quality, dimensions, and frame-rate settings."""
+
     FORMAT_SUFFIXES = {
         "MP4": ".mp4",
         "MOV": ".mov",
@@ -62,7 +72,9 @@ class ExportDialog(QDialog):
         has_audio: bool,
         source_is_still_image: bool,
         parent: Optional[QWidget] = None,
+        frame_rate: Optional[float] = None,
     ) -> None:
+        """Build format, size, frame-rate, quality, and destination controls."""
         super().__init__(parent)
         self.setWindowTitle("Export")
         self.setModal(True)
@@ -127,6 +139,15 @@ class ExportDialog(QDialog):
         form.addRow("Format", self.format_combo)
         form.addRow("Size", self.size_combo)
         form.addRow("Custom bounds", self.custom_widget)
+        self.frame_rate_spin = QDoubleSpinBox(self)
+        self.frame_rate_spin.setRange(1, 240)
+        self.frame_rate_spin.setDecimals(3)
+        self.frame_rate_spin.setValue(frame_rate or 30)
+        self.frame_rate_spin.setSuffix(" fps")
+        self.frame_rate_spin.setVisible(frame_rate is not None and not source_is_still_image)
+        self._frame_rate = frame_rate
+        if frame_rate is not None and not source_is_still_image:
+            form.addRow("Frame rate", self.frame_rate_spin)
         form.addRow("Quality", self.quality_combo)
         form.addRow("Audio", self.audio_checkbox)
         form.addRow("Frame Padding", self.sequence_padding)
@@ -161,9 +182,11 @@ class ExportDialog(QDialog):
         self._size_changed()
 
     def options(self) -> Optional[ExportOptions]:
+        """Return validated export settings after dialog acceptance."""
         return self._options
 
     def _restore_settings(self) -> None:
+        """Load supported export preferences from persistent Qt settings."""
         default_format = "PNG" if self._source_is_still_image else "MP4"
         format_name = str(self._settings.value("export/format", default_format))
         size_name = str(self._settings.value("export/size", "original"))
@@ -189,10 +212,12 @@ class ExportDialog(QDialog):
         )
 
     def _set_combo_value(self, combo: QComboBox, value: str) -> None:
+        """Select the combo entry matching a stored value."""
         index = combo.findData(value)
         combo.setCurrentIndex(max(index, 0))
 
     def _format_changed(self) -> None:
+        """Refresh controls and destination naming for the selected format."""
         format_name = str(self.format_combo.currentData())
         if not self.path_edit.text():
             current_directory = self._source_path.parent
@@ -207,11 +232,13 @@ class ExportDialog(QDialog):
         self._update_dimensions()
 
     def _size_changed(self) -> None:
+        """Refresh output dimensions after a preset change."""
         is_custom = self.size_combo.currentData() == "custom"
         self.custom_widget.setEnabled(is_custom)
         self._update_dimensions()
 
     def _selected_output_size(self) -> Optional[Tuple[int, int]]:
+        """Resolve the chosen preset or custom dimensions, preserving source aspect ratio."""
         preset_name = str(self.size_combo.currentData())
         if preset_name == "original":
             return None
@@ -226,6 +253,7 @@ class ExportDialog(QDialog):
 
     @staticmethod
     def _fit_size(source: Tuple[int, int], bounds: Tuple[int, int]) -> Tuple[int, int]:
+        """Fit source dimensions within bounds while preserving aspect ratio."""
         scale = min(bounds[0] / float(source[0]), bounds[1] / float(source[1]))
         width = max(2, int(round(source[0] * scale)))
         height = max(2, int(round(source[1] * scale)))
@@ -234,6 +262,7 @@ class ExportDialog(QDialog):
         return max(2, width), max(2, height)
 
     def _update_dimensions(self) -> None:
+        """Refresh the dimension summary for the chosen output size."""
         output_size = self._selected_output_size() or self._source_size
         format_name = str(self.format_combo.currentData())
         result_text = (
@@ -245,6 +274,7 @@ class ExportDialog(QDialog):
         self.output_dimensions_label.setText(result_text)
 
     def _browse(self) -> None:
+        """Choose an output file or image-sequence destination."""
         format_name = str(self.format_combo.currentData())
         suffix = self.FORMAT_SUFFIXES[format_name]
         path, _ = QFileDialog.getSaveFileName(
@@ -265,15 +295,18 @@ class ExportDialog(QDialog):
                 self.path_edit.setText(str(output_path))
 
     def _default_output_path(self, directory: Path, format_name: str) -> str:
+        """Build a default destination for the selected output format."""
         if format_name == "PNG Sequence":
             return self._sequence_path_for_padding(directory, self.sequence_padding.value())
         suffix = self.FORMAT_SUFFIXES.get(format_name, ".mp4")
         return str(directory / f"{self._source_path.stem}_export{suffix}")
 
     def _sequence_path_for_padding(self, directory: Path, padding: int) -> str:
+        """Build a numbered PNG sequence pattern with the requested digit count."""
         return str(directory / f"{self._source_path.stem}_export.%0{padding}d.png")
 
     def _sequence_padding_changed(self) -> None:
+        """Refresh a sequence destination when its numbering width changes."""
         if str(self.format_combo.currentData()) != "PNG Sequence":
             self._update_dimensions()
             return
@@ -287,6 +320,7 @@ class ExportDialog(QDialog):
         self._update_dimensions()
 
     def _accept(self) -> None:
+        """Validate export settings, persist preferences, and accept the dialog."""
         path_text = self.path_edit.text().strip()
         if not path_text:
             QMessageBox.warning(self, "Missing Destination", "Choose an export destination.")
@@ -333,6 +367,7 @@ class ExportDialog(QDialog):
                 self.sequence_padding.value() if format_name == "PNG Sequence" else None
             ),
             source_is_still_image=self._source_is_still_image,
+            frame_rate=self.frame_rate_spin.value() if self._frame_rate is not None else None,
         )
 
         self._settings.setValue("export/format", format_name)

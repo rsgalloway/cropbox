@@ -1,3 +1,7 @@
+"""Sample source thumbnail strips in cancellable background jobs."""
+
+from __future__ import annotations
+
 import queue
 import subprocess
 import threading
@@ -11,6 +15,8 @@ from PySide6.QtGui import QImage
 
 @dataclass(frozen=True)
 class ThumbnailRequest:
+    """Describe source sample bounds in milliseconds and requested image dimensions."""
+
     job_id: int
     media_path: Path
     start_ms: int
@@ -21,10 +27,13 @@ class ThumbnailRequest:
 
 
 class ThumbnailGenerator(QObject):
+    """Generate scaled source frames in a cancellable background worker."""
+
     thumbnailReady = Signal(int, int, int, QImage)
     jobFinished = Signal(int, bool)
 
     def __init__(self, parent: Optional[QObject] = None) -> None:
+        """Start a daemon worker that processes thumbnail requests serially."""
         super().__init__(parent)
         self._requests: "queue.Queue[Optional[ThumbnailRequest]]" = queue.Queue()
         self._lock = threading.Lock()
@@ -38,21 +47,25 @@ class ThumbnailGenerator(QObject):
         self._thread.start()
 
     def submit(self, request: ThumbnailRequest) -> None:
+        """Queue a request and make its job ID the current cancellation token."""
         with self._lock:
             self._latest_job_id = request.job_id
         self._requests.put(request)
 
     def cancel_pending(self) -> None:
+        """Invalidate in-flight results and wake the worker."""
         with self._lock:
             self._latest_job_id += 1
         self._requests.put(None)
 
     def stop(self) -> None:
+        """Request worker exit and wait briefly without blocking indefinitely."""
         self._stop_event.set()
         self._requests.put(None)
         self._thread.join(timeout=1.0)
 
     def _run(self) -> None:
+        """Coalesce pending requests and emit completion for the processed job."""
         while not self._stop_event.is_set():
             request = self._requests.get()
             if request is None:
@@ -69,6 +82,7 @@ class ThumbnailGenerator(QObject):
             self.jobFinished.emit(request.job_id, cancelled)
 
     def _process_request(self, request: ThumbnailRequest) -> bool:
+        """Sample a source interval; return whether a newer job cancelled the work."""
         if request.count <= 0 or request.thumb_width <= 0 or request.thumb_height <= 0:
             return False
 
@@ -105,16 +119,18 @@ class ThumbnailGenerator(QObject):
         return False
 
     def _is_stale(self, job_id: int) -> bool:
+        """Check whether a job has been superseded under the token lock."""
         with self._lock:
             return job_id != self._latest_job_id
 
+    @staticmethod
     def _extract_thumbnail(
-        self,
         media_path: Path,
         position_ms: int,
         width: int,
         height: int,
     ) -> Optional[QImage]:
+        """Decode one scaled frame without reading or changing the launching terminal."""
         time_value = max(position_ms, 0) / 1000.0
         vf = (
             f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
@@ -122,6 +138,7 @@ class ThumbnailGenerator(QObject):
         )
         cmd = [
             "ffmpeg",
+            "-nostdin",
             "-v",
             "error",
             "-ss",
@@ -139,7 +156,7 @@ class ThumbnailGenerator(QObject):
             "-",
         ]
         try:
-            result = subprocess.run(cmd, capture_output=True, check=True)
+            result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, check=True)
         except (FileNotFoundError, subprocess.CalledProcessError):
             return None
         if not result.stdout:

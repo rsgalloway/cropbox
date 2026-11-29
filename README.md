@@ -2,7 +2,7 @@
 
 A lightweight desktop utility for trimming, cropping, previewing, and exporting video, GIF, and still-image media.
 
-Current release: `0.2.1`
+Current release: `0.3.0`
 
 ![CropBox screenshot](cropbox.png)
 
